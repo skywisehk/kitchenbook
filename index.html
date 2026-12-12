@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家庭食譜書</title>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("recipe-theme");
+    var dark = saved === "dark" || (saved !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    if (dark) document.documentElement.setAttribute("data-theme", "dark");
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f4efe6;
+    --paper-2: #ebe3d4;
+    --ink: #2c261f;
+    --muted: #6f675c;
+    --line: #d9d0c1;
+    --card: #fffdf8;
+    --accent: #8d432c;
+    --accent-soft: #f3e4d8;
+    --ready: #2d6a45;
+    --partial: #8a5a22;
+    --pending: #6b645c;
+    --shadow: 0 10px 30px rgba(60, 42, 24, 0.08);
+    --header: rgba(255,253,248,0.72);
+    --list: #f7f3eb;
+    --thumb: #e4dccf;
+    --placeholder: #9a9083;
+    --no-photo: #e7dfd2;
+    --on-strong: #fffdf8;
+    --on-accent: #fffdf8;
+    --cat-active: #2c2824;
+    --cat-active-text: #ffffff;
+    --cat-active-count: #f3efe7;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #1b1815;
+    --paper-2: #231f1b;
+    --ink: #f4ece3;
+    --muted: #b7ab9c;
+    --line: #3c342c;
+    --card: #2b2520;
+    --accent: #e2a88c;
+    --accent-soft: #3a2c26;
+    --ready: #8fd0a6;
+    --partial: #e2b56d;
+    --pending: #c9bbae;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+    --header: rgba(27, 24, 21, 0.92);
+    --list: #201c19;
+    --thumb: #3a322b;
+    --placeholder: #a89886;
+    --no-photo: #322b26;
+    --on-strong: #1b1815;
+    --on-accent: #1b1815;
+    --cat-active: #f4ece3;
+    --cat-active-text: #1b1815;
+    --cat-active-count: #4a4036;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  button, input { font: inherit; color: inherit; }
+  .app { height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  header {
+    padding: 18px 22px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--header);
+  }
+  .brand-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 {
+    margin: 0;
+    font-family: "Songti TC", "Noto Serif CJK TC", "PMingLiU", serif;
+    font-weight: 600;
+    font-size: 28px;
+    letter-spacing: 0.04em;
+  }
+  .draft {
+    color: var(--accent);
+    border: 1px solid #e2c3b4;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 13px;
+  }
+  .sub { margin: 4px 0 12px; color: var(--muted); font-size: 14px; }
+  .tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .search {
+    flex: 1 1 240px;
+    min-width: 200px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    border-radius: 10px;
+    padding: 9px 12px;
+    outline: none;
+  }
+  .search:focus { border-color: var(--accent); }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 999px;
+    padding: 6px 11px;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--on-strong);
+  }
+  .layout {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 220px 320px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+  }
+  nav.cats, .list, .detail {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  nav.cats {
+    border-right: 1px solid var(--line);
+    padding: 14px 10px 24px;
+    background: var(--paper-2);
+  }
+  .cat {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    padding: 9px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .cat[aria-current="true"] { background: var(--card); box-shadow: inset 3px 0 0 var(--accent); }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .list { border-right: 1px solid var(--line); background: var(--list); }
+  .dish {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 10px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+    padding: 10px 12px;
+    cursor: pointer;
+  }
+  .dish[aria-current="true"] { background: var(--card); }
+  .thumb {
+    width: 64px; height: 64px; border-radius: 8px; object-fit: cover;
+    background: var(--thumb);
+  }
+  .thumb.placeholder {
+    display: grid; place-items: center;
+    color: var(--placeholder); font-size: 12px;
+  }
+  .dish-title { font-weight: 600; }
+  .meta-line { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .detail { padding: 22px 28px 48px; }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .hero img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 14px;
+    background: var(--thumb);
+    box-shadow: var(--shadow);
+  }
+  .no-photo {
+    aspect-ratio: 4 / 3;
+    border-radius: 14px;
+    background: var(--no-photo);
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-family: "Songti TC", "Noto Serif CJK TC", "PMingLiU", serif;
+    font-size: 32px;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 14px; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+  .status { font-weight: 600; }
+  .status.ready { color: var(--ready); }
+  .status.partial { color: var(--partial); }
+  .status.pending { color: var(--pending); }
+  a { color: var(--accent); }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 28px;
+    margin-top: 22px;
+  }
+  h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .block { margin-top: 22px; }
+  .cols .block { margin-top: 0; }
+  ul, ol { margin: 0; padding-left: 1.2em; }
+  li { margin: 0.25em 0; }
+  p { margin: 0.4em 0; }
+  .empty {
+    color: var(--muted);
+    padding: 28px 16px;
+  }
+
+
+  .tagbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .tagbar .tag-label { color: var(--muted); font-size: 13px; margin-right: 2px; }
+  .tagchip {
+    border: 1px solid var(--line);
+    background: var(--card);
+    border-radius: 999px;
+    padding: 4px 10px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .tagchip[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .detail-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+
+  .theme-toggle {
+    border: 1px solid var(--line);
+    background: var(--card);
+    border-radius: 999px;
+    padding: 6px 12px;
+    cursor: pointer;
+    color: var(--ink);
+    font-size: 14px;
+  }
+
+  nav.cats { scrollbar-width: thin; }
+
+  .back { display: none; }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 180px 1fr; }
+    .detail { display: none; }
+    .layout.show-detail .list { display: none; }
+    .layout.show-detail .detail { display: block; grid-column: 2; }
+    .back { display: inline-block; margin-bottom: 12px; border: 0; background: transparent; color: var(--accent); cursor: pointer; padding: 0; }
+    .hero, .cols { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.cats { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+    nav.cats .cat { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 10px; }
+    nav.cats .cat[aria-current="true"] { box-shadow: none; background: var(--cat-active); color: var(--cat-active-text); }
+    nav.cats .cat[aria-current="true"] .count { color: var(--cat-active-count); }
+    .cat { width: auto; white-space: nowrap; }
+    .layout.show-detail nav.cats { display: none; }
+    .layout.show-detail .detail { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand-row">
+      <h1>家庭食譜書</h1>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">深色模式</button>
+    </div>
+    <p class="sub" id="sub">左邊選分類，中間選菜，右邊看內容。</p>
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="搜尋菜名或材料" autocomplete="off">
+      <div class="filters" id="filters"></div>
+    </div>
+    <div class="tagbar" id="tagbar" aria-label="標籤"></div>
+  </header>
+  <div class="layout" id="layout">
+    <nav class="cats" id="cats" aria-label="分類"></nav>
+    <div class="list" id="list" aria-label="菜式清單"></div>
+    <article class="detail" id="detail"></article>
+  </div>
+</div>
+<script src="recipes-data.js"></script>
+<script>
+// Data comes from recipes-data.js (window.RECIPES), generated from recipes.json.
+const RECIPES = Array.isArray(window.RECIPES) ? window.RECIPES : [];
+
+const CATS = ["全部", "快手湯", "長湯", "菜式", "主食", "醬料", "烹飪提示"];
+const STATUSES = ["全部狀態", "可按文字做", "不完整", "待抽出", "早期未標記"];
+
+const state = { cat: "全部", status: "全部狀態", tags: [], q: "", id: "ginger-sea-bass-soup", detail: false };
+
+const TAG_LABELS = {
+  "pending": "pending",
+  "food": "food",
+  "food/recipe": "food/recipe",
+  "food/ingredient": "食材",
+  "food/recipe/quick-soup": "快手湯",
+  "food/recipe/long-soup": "長湯",
+  "food/recipe/dish": "菜式",
+  "food/recipe/main": "主食",
+  "food/ingredient/chicken": "雞肉",
+  "food/ingredient/beef": "牛肉",
+  "food/ingredient/carrot": "紅蘿蔔",
+  "food/ingredient/mushroom": "蘑菇",
+  "food/ingredient/pork": "豬肉",
+  "food/ingredient/tomato": "番茄",
+  "food/ingredient/potato": "薯仔",
+  "food/ingredient/shrimp": "蝦",
+  "food/ingredient/egg": "蛋",
+  "food/ingredient/clam": "蜆",
+  "food/ingredient/fish": "魚",
+  "food/ingredient/tofu": "豆腐",
+  "food/ingredient/salmon": "三文魚",
+  "food/ingredient/winter-melon": "冬瓜",
+  "food/ingredient/soy-milk": "豆漿",
+  "food/ingredient/daikon": "白蘿蔔",
+  "food/ingredient/onion": "洋蔥",
+  "food/ingredient/corn": "粟米",
+  "food/ingredient/sea-bass": "鱸魚",
+  "food/ingredient/cabbage": "高麗菜",
+  "food/ingredient/sausage": "香腸",
+  "food/ingredient/loofah": "絲瓜",
+  "food/ingredient/spinach": "菠菜",
+  "food/ingredient/bacon": "培根",
+  "food/ingredient/squid": "魷魚",
+  "food/ingredient/sea-snail": "花螺",
+  "food/ingredient/scallion": "蔥",
+  "food/ingredient/lemon": "檸檬"
+};
+const HIDDEN_FILTER_TAGS = new Set(["food", "food/recipe", "food/ingredient"]);
+
+function tagLabel(tag) {
+  return TAG_LABELS[tag] || tag;
+}
+
+function recipeTags(r) {
+  return Array.isArray(r.tags) ? r.tags : [];
+}
+
+function filterTags() {
+  const counts = new Map();
+  for (const r of RECIPES) {
+    for (const t of recipeTags(r)) {
+      if (HIDDEN_FILTER_TAGS.has(t)) continue;
+      counts.set(t, (counts.get(t) || 0) + 1);
+    }
+  }
+  const order = (t) => {
+    if (t === "pending") return 0;
+    if (t.startsWith("food/recipe/")) return 1;
+    if (t.startsWith("food/ingredient/")) return 2;
+    return 3;
+  };
+  return [...counts.entries()].sort((a, b) => {
+    const oa = order(a[0]), ob = order(b[0]);
+    if (oa !== ob) return oa - ob;
+    if (b[1] !== a[1]) return b[1] - a[1];
+    return tagLabel(a[0]).localeCompare(tagLabel(b[0]), "zh-Hant");
+  });
+}
+
+function statusClass(s) {
+  if (s === "可按文字做") return "ready";
+  if (s === "不完整") return "partial";
+  if (s === "待抽出") return "pending";
+  return "";
+}
+
+function haystack(r) {
+  const secs = (r.sections || []).map(s => s.title + "\n" + s.body).join("\n");
+  return [r.title, r.category, r.status, r.author, recipeTags(r).join(" "), secs].join("\n").toLowerCase();
+}
+
+function filtered() {
+  const q = state.q.trim().toLowerCase();
+  return RECIPES.filter(r => {
+    if (state.cat !== "全部" && r.category !== state.cat) return false;
+    if (state.status !== "全部狀態") {
+      if (state.status === "早期未標記") {
+        if (r.status !== "早期未標記") return false;
+      } else if (r.status !== state.status) return false;
+    }
+    if (state.tags.length) {
+      const have = new Set(recipeTags(r));
+      if (!state.tags.every(t => have.has(t))) return false;
+    }
+    if (q && !haystack(r).includes(q)) return false;
+    return true;
+  });
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+
+function inline(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+function renderBody(body) {
+  const lines = body.split(/\n/);
+  let html = "";
+  let list = null;
+  const close = () => { if (list) { html += list === "ul" ? "</ul>" : "</ol>"; list = null; } };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { close(); continue; }
+    const bullet = line.match(/^[-*]\s+(.*)$/);
+    const num = line.match(/^\d+[\.、]\s+(.*)$/);
+    if (bullet) {
+      if (list !== "ul") { close(); html += "<ul>"; list = "ul"; }
+      html += "<li>" + inline(bullet[1]) + "</li>";
+    } else if (num) {
+      if (list !== "ol") { close(); html += "<ol>"; list = "ol"; }
+      html += "<li>" + inline(num[1]) + "</li>";
+    } else {
+      close();
+      html += "<p>" + inline(line) + "</p>";
+    }
+  }
+  close();
+  return html;
+}
+
+function thumb(r) {
+  if (r.image) return `<img class="thumb" src="${esc(r.image)}" alt="">`;
+  return `<div class="thumb placeholder">無圖</div>`;
+}
+
+function renderCats() {
+  const nav = document.getElementById("cats");
+  nav.innerHTML = CATS.map(c => {
+    const n = c === "全部" ? RECIPES.length : RECIPES.filter(r => r.category === c).length;
+    return `<button class="cat" data-cat="${esc(c)}" aria-current="${state.cat===c}">${esc(c)}<span class="count">${n}</span></button>`;
+  }).join("");
+}
+
+function renderFilters() {
+  const box = document.getElementById("filters");
+  box.innerHTML = STATUSES.map(s => `<button class="chip" data-status="${esc(s)}" aria-pressed="${state.status===s}">${esc(s)}</button>`).join("");
+}
+
+function renderTagBar() {
+  const box = document.getElementById("tagbar");
+  const tags = filterTags();
+  const clear = `<button class="tagchip" data-tag="" aria-pressed="${state.tags.length===0}">全部標籤</button>`;
+  const chips = tags.map(([t, n]) => {
+    const on = state.tags.includes(t);
+    return `<button class="tagchip" data-tag="${esc(t)}" title="${esc(t)}" aria-pressed="${on}">${esc(tagLabel(t))}<span class="count"> ${n}</span></button>`;
+  }).join("");
+  box.innerHTML = `<span class="tag-label">標籤</span>${clear}${chips}`;
+}
+
+function detailTagButtons(r) {
+  const tags = recipeTags(r).filter(t => !HIDDEN_FILTER_TAGS.has(t));
+  if (!tags.length) return "";
+  return `<div class="detail-tags"><span class="tag-label">標籤</span>${tags.map(t => {
+    const on = state.tags.includes(t);
+    return `<button class="tagchip" data-tag="${esc(t)}" title="${esc(t)}" aria-pressed="${on}">${esc(tagLabel(t))}</button>`;
+  }).join("")}</div>`;
+}
+
+function renderList() {
+  const list = document.getElementById("list");
+  const rows = filtered();
+  if (!rows.length) {
+    list.innerHTML = `<p class="empty">沒有符合的菜。</p>`;
+    return;
+  }
+  if (!state.id || !rows.some(r => r.id === state.id)) state.id = rows[0].id;
+  list.innerHTML = rows.map(r => `
+    <button class="dish" data-id="${esc(r.id)}" aria-current="${state.id===r.id}">
+      ${thumb(r)}
+      <span>
+        <span class="dish-title">${esc(r.title)}</span>
+        <div class="meta-line">${esc(r.category)}${r.status ? " · " + esc(r.status) : ""}</div>
+      </span>
+    </button>`).join("");
+}
+
+function fact(label, value) {
+  if (!value) return "";
+  let v = String(value).trim();
+  if (v === "unknown" || v === "未抽出" || v === "未標示") return "";
+  if (v.startsWith("unknown")) v = "未標示" + v.slice("unknown".length);
+  return `<span>${esc(label)} ${esc(v)}</span>`;
+}
+
+function renderDetail() {
+  const box = document.getElementById("detail");
+  const r = RECIPES.find(x => x.id === state.id);
+  if (!r) { box.innerHTML = `<p class="empty">從清單選一道菜。</p>`; return; }
+  const photo = r.image
+    ? `<img src="${esc(r.image)}" alt="${esc(r.title)}">`
+    : `<div class="no-photo">這道沒有存圖</div>`;
+  const source = r.source ? `<a href="${esc(r.source)}" target="_blank" rel="noopener">原帖</a>` : "";
+  const sections = r.sections || [];
+  const ing = sections.filter(s => /材料/.test(s.title));
+  const method = sections.filter(s => /做法/.test(s.title));
+  const rest = sections.filter(s => !/材料/.test(s.title) && !/做法/.test(s.title));
+  const block = (s) => `<section class="block"><h3>${esc(s.title)}</h3>${renderBody(s.body)}</section>`;
+  let mid = "";
+  if (ing.length || method.length) {
+    mid = `<div class="cols">${ing.map(block).join("")}${method.map(block).join("")}</div>`;
+  }
+  box.innerHTML = `
+    <button class="back" id="back" type="button">返回清單</button>
+    <div class="hero">
+      ${photo}
+      <div>
+        <h2>${esc(r.title)}</h2>
+        <div class="facts">
+          <span>${esc(r.category)}</span>
+          ${r.status ? `<span class="status ${statusClass(r.status)}">${esc(r.status)}</span>` : ""}
+          ${fact("份量", r.servings)}
+          ${fact("時間", r.time)}
+          ${r.author ? `<span>${esc(r.author)}</span>` : ""}
+          ${source}
+        </div>
+        ${detailTagButtons(r)}
+      </div>
+    </div>
+    ${mid}
+    ${rest.map(block).join("")}
+  `;
+}
+
+function toggleTag(tag) {
+  if (!tag) {
+    state.tags = [];
+    return;
+  }
+  if (state.tags.includes(tag)) state.tags = state.tags.filter(t => t !== tag);
+  else state.tags = state.tags.concat(tag);
+}
+
+function render() {
+  renderCats();
+  renderFilters();
+  renderTagBar();
+  renderList();
+  renderDetail();
+  document.getElementById("layout").classList.toggle("show-detail", state.detail);
+}
+
+document.getElementById("cats").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]");
+  if (!b) return;
+  state.cat = b.dataset.cat;
+  state.detail = false;
+  render();
+});
+document.getElementById("filters").addEventListener("click", e => {
+  const b = e.target.closest("[data-status]");
+  if (!b) return;
+  state.status = b.dataset.status;
+  render();
+});
+document.getElementById("list").addEventListener("click", e => {
+  const b = e.target.closest("[data-id]");
+  if (!b) return;
+  state.id = b.dataset.id;
+  state.detail = true;
+  render();
+});
+document.getElementById("detail").addEventListener("click", e => {
+  if (e.target.id === "back") {
+    state.detail = false;
+    render();
+  }
+});
+document.getElementById("tagbar").addEventListener("click", e => {
+  const b = e.target.closest("[data-tag]");
+  if (!b) return;
+  toggleTag(b.dataset.tag);
+  render();
+});
+document.getElementById("detail").addEventListener("click", e => {
+  const b = e.target.closest("[data-tag]");
+  if (!b) return;
+  toggleTag(b.dataset.tag);
+  render();
+});
+document.getElementById("q").addEventListener("input", e => {
+  state.q = e.target.value;
+  render();
+});
+
+(function () {
+  const recipes = RECIPES.filter(r => r.kind !== "hint").length;
+  const hints = RECIPES.filter(r => r.kind === "hint").length;
+  const sub = document.getElementById("sub");
+  if (sub && RECIPES.length) sub.textContent = `${recipes} 道菜和 ${hints} 則烹飪提示。左邊選分類，中間選菜，右邊看內容。上面的標籤可以篩選。`;
+})();
+
+
+function currentTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+function applyTheme(theme) {
+  if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+  const btn = document.getElementById("theme-toggle");
+  if (btn) {
+    btn.textContent = theme === "dark" ? "淺色模式" : "深色模式";
+    btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+  }
+}
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  try { localStorage.setItem("recipe-theme", next); } catch (e) {}
+  applyTheme(next);
+});
+applyTheme(currentTheme());
+
+render();
+</script>
+</body>
+</html>
